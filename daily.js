@@ -36,8 +36,8 @@ function updateTotalCalories() {
     totalCaloriesBadge.innerText = totalCalories;
     remainingCaloriesBadge.innerText = remainingCalories;
 
-    totalCaloriesText.style.color = '#2B4A8C';
-    remainingCaloriesText.style.color = remainingCalories < 0 ? '#C0392B' : '#4B5EAA';
+    totalCaloriesText.style.color = '#1A73E8';
+    remainingCaloriesText.style.color = remainingCalories < 0 ? '#D32F2F' : '#34C759';
     remainingCaloriesBadge.className = remainingCalories < 0 ? 'badge bg-danger' : 'badge bg-success';
 
     data = {
@@ -93,7 +93,7 @@ function updateFoodList() {
                     if (newName) {
                         foodLog[dateStr] = foodLog[dateStr].map(item => {
                             if (item.name === entry.name) {
-                                return { item, name: newName };
+                                return { ...item, name: newName };
                             }
                             return item;
                         });
@@ -112,7 +112,7 @@ function updateFoodList() {
                 if (newName && newName !== entry.name) {
                     foodLog[dateStr] = foodLog[dateStr].map(item => {
                         if (item.name === entry.name) {
-                            return { item, name: newName };
+                            return { ...item, name: newName };
                         }
                         return item;
                     });
@@ -168,63 +168,112 @@ function renderDailyChart() {
         remainingCalories = calorieLimit;
     }
 
-    const colorTransparentRed = 'rgba(255, 99, 132, 0.5)';
-    const colorTransparentGreen = 'rgba(75, 192, 192, 0.5)';
-    const colorSolidRed = 'rgba(255, 99, 132, 1)';
-    const colorSolidGreen = 'rgba(75, 192, 192, 1)';
-
-    let chartColorsUsed;
-    let borderColorsUsed;
-
+    // Subtle gradients for elegance
+    const gradientUsed = ctx.createRadialGradient(150, 150, 60, 150, 150, 150);
     if (totalCaloriesUsed >= calorieLimit) {
-        chartColorsUsed = [colorTransparentRed];
-        borderColorsUsed = [colorSolidRed];
-        totalCaloriesUsed = calorieLimit;
-        remainingCalories = 0;
+        gradientUsed.addColorStop(0, '#FF9999'); // Soft red center
+        gradientUsed.addColorStop(1, '#D32F2F'); // Darker red edge
     } else {
-        chartColorsUsed = [colorTransparentGreen, 'rgba(200, 200, 200, 0.5)'];
-        borderColorsUsed = [colorSolidGreen, 'rgba(200, 200, 200, 1)'];
+        gradientUsed.addColorStop(0, '#66D9D9'); // Pastel green center
+        gradientUsed.addColorStop(1, '#34C759'); // Slightly darker green edge
+    }
+    const gradientRemaining = ctx.createRadialGradient(150, 150, 60, 150, 150, 150);
+    gradientRemaining.addColorStop(0, '#E6E6E6'); // Very light gray center
+    gradientRemaining.addColorStop(1, '#CCCCCC'); // Slightly darker gray edge
+
+    let chartData, backgroundColors, borderColors;
+    if (totalCaloriesUsed >= calorieLimit) {
+        chartData = [totalCaloriesUsed];
+        backgroundColors = [gradientUsed];
+        borderColors = ['#D32F2F'];
+    } else {
+        chartData = [totalCaloriesUsed, remainingCalories];
+        backgroundColors = [gradientUsed, gradientRemaining];
+        borderColors = ['#34C759', '#CCCCCC'];
     }
 
-    if (!dailyChart) {
-        dailyChart = new Chart(ctx, {
-            type: 'pie',
-            data: {
-                labels: ['Calories Used', 'Remaining Calories'],
-                datasets: [{
-                    data: [totalCaloriesUsed, remainingCalories],
-                    backgroundColor: chartColorsUsed,
-                    borderColor: borderColorsUsed,
-                    borderWidth: 2,
-                    cutout: '50%'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            label: function (context) {
-                                if (context.label === 'Calories Used') {
-                                    return `Calories Used: ${data.totalCaloriesUsed}`;
-                                } else if (context.label === 'Remaining Calories') {
-                                    return `Remaining Calories: ${data.remainingCalories}`;
-                                }
+    // Percentage for central label
+    const percentageUsed = Math.min((totalCaloriesUsed / calorieLimit) * 100, 100).toFixed(0);
+
+    if (dailyChart) dailyChart.destroy();
+    dailyChart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: totalCaloriesUsed >= calorieLimit ? ['Calories Used'] : ['Calories Used', 'Remaining Calories'],
+            datasets: [{
+                data: chartData,
+                backgroundColor: backgroundColors,
+                borderColor: borderColors,
+                borderWidth: 2,
+                shadowOffsetX: 2,
+                shadowOffsetY: 2,
+                shadowBlur: 5,
+                shadowColor: 'rgba(0, 0, 0, 0.2)',
+                hoverOffset: 15
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'bottom',
+                    labels: {
+                        font: {
+                            size: 12,
+                            family: "'Helvetica Neue', 'Arial', sans-serif"
+                        },
+                        boxWidth: 15,
+                        padding: 10,
+                        usePointStyle: true,
+                        pointStyle: 'circle'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                    titleFont: { size: 12, family: "'Helvetica Neue', 'Arial', sans-serif" },
+                    bodyFont: { size: 12, family: "'Helvetica Neue', 'Arial', sans-serif" },
+                    callbacks: {
+                        label: function (context) {
+                            if (context.label === 'Calories Used') {
+                                return `Calories Used: ${data.totalCaloriesUsed} cals`;
+                            } else if (context.label === 'Remaining Calories') {
+                                return `Remaining Calories: ${data.remainingCalories} cals`;
                             }
                         }
                     }
+                },
+                annotation: {
+                    annotations: {
+                        percentageLabel: {
+                            type: 'label',
+                            xValue: 150,
+                            yValue: 150,
+                            content: `${percentageUsed}%`,
+                            enabled: true,
+                            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                            color: '#FFFFFF',
+                            font: {
+                                size: 14,
+                                family: "'Helvetica Neue', 'Arial', sans-serif",
+                                weight: 'normal'
+                            },
+                            borderRadius: 3,
+                            padding: 4,
+                            borderWidth: 1,
+                            borderColor: '#FFB300' // Happy yellow accent
+                        }
+                    }
                 }
-            }
-        });
-    } else {
-        dailyChart.data.datasets[0].data[0] = totalCaloriesUsed;
-        dailyChart.data.datasets[0].data[1] = remainingCalories;
-        dailyChart.data.datasets[0].backgroundColor = chartColorsUsed;
-        dailyChart.data.datasets[0].borderColor = borderColorsUsed;
-        dailyChart.data.datasets[0].cutout = '50%';
-        dailyChart.update();
-    }
+            },
+            animation: {
+                duration: 800,
+                easing: 'easeInOutCubic'
+            },
+            cutout: '70%'
+        }
+    });
 }
 
 function displayCurrentDate() {
